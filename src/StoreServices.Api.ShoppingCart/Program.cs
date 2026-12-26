@@ -1,51 +1,34 @@
-using MediatR;
 using Microsoft.EntityFrameworkCore;
-using StoreServices.Api.ShoppingCart.Application;
+using StoreServices.Api.ShoppingCart.Application.Features.ShoppingCarts.Interfaces;
 using StoreServices.Api.ShoppingCart.Persistence;
-using StoreServices.Api.ShoppingCart.RemoteInterface;
-using StoreServices.Api.ShoppingCart.RemoteService;
+using StoreServices.Api.ShoppingCart.RemoteServices;
+using StoreServices.Shared.DependencyInjection;
+using StoreServices.Shared.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
-builder.Services.AddScoped<IBooksService, BooksService>();
-
+builder.Services.AddApplication(typeof(Program).Assembly);
 builder.Services.AddDbContext<CartContext>(options =>
-{
-    options.UseMySQL(builder.Configuration.GetConnectionString("DatabaseConnection")!);
-});
+    options.UseMySql(builder.Configuration.GetDatabaseConnection(), new MariaDbServerVersion(new Version(11, 0))));
 
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Create.Handler).Assembly));
-
-builder.Services.AddHttpClient("Books", config =>
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient<IBooksService, BooksService>(client =>
 {
-    config.BaseAddress = new Uri(builder.Configuration["Services:Books"]!);
+    client.BaseAddress = builder.Configuration.GetValue<Uri>("Services:Books")
+                         ?? throw new InvalidOperationException("Services:Books is not configured.");
+    client.Timeout = TimeSpan.FromSeconds(10);
 });
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
-    app.UseDeveloperExceptionPage();
-    using var scope = app.Services.CreateScope();
-    var context = scope.ServiceProvider.GetRequiredService<CartContext>();
-    var retries = 10;
-    while (retries > 0)
-    {
-        try
-        {
-            context.Database.EnsureCreated();
-            break;
-        }
-        catch
-        {
-            retries--;
-            Thread.Sleep(3000);
-        }
-    }
+    await app.MigrateDatabaseAsync<CartContext>();
 }
 
-app.UseAuthorization();
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();

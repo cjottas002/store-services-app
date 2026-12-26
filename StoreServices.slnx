@@ -9,10 +9,12 @@
     <Project Path="src/StoreServices.Api.Book/StoreServices.Api.Book.csproj" />
     <Project Path="src/StoreServices.Api.Gateway/StoreServices.Api.Gateway.csproj" />
     <Project Path="src/StoreServices.Api.ShoppingCart/StoreServices.Api.ShoppingCart.csproj" />
+    <Project Path="src/StoreServices.Shared/StoreServices.Shared.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/StoreServices.Api.Author.Tests/StoreServices.Api.Author.Tests.csproj" />
     <Project Path="test/StoreServices.Api.Book.Tests/StoreServices.Api.Book.Tests.csproj" />
+    <Project Path="test/StoreServices.Api.Gateway.Tests/StoreServices.Api.Gateway.Tests.csproj" />
     <Project Path="test/StoreServices.Api.ShoppingCart.Tests/StoreServices.Api.ShoppingCart.Tests.csproj" />
   </Folder>
 </Solution>

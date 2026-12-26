@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using StoreServices.Api.Book.Model;
+using StoreServices.Api.Book.Models;
 
 namespace StoreServices.Api.Book.Persistence;
 
 public class LibraryContext(DbContextOptions<LibraryContext> options) : DbContext(options)
 {
-    public virtual DbSet<LibraryMaterial> LibraryMaterial { get; set; }
+    public DbSet<LibraryMaterial> LibraryMaterial { get; set; }
 }

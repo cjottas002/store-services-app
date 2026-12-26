@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using StoreServices.Api.Author.Model;
+using StoreServices.Api.Author.Models;
 
 namespace StoreServices.Api.Author.Persistence;
 

@@ -1,48 +1,27 @@
-using FluentValidation;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
-using StoreServices.Api.Author.Application;
 using StoreServices.Api.Author.Persistence;
+using StoreServices.Shared.DependencyInjection;
+using StoreServices.Shared.Persistence;
 
+// Conserva las fechas sin zona horaria, como el resto de servicios.
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
-builder.Services.AddValidatorsFromAssemblyContaining<Create>();
-
+builder.Services.AddApplication(typeof(Program).Assembly);
 builder.Services.AddDbContext<AuthorContext>(options =>
-{
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DatabaseConnection"));
-});
-
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Create.Handler).Assembly));
-builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Query.Handler).Assembly));
+    options.UseNpgsql(builder.Configuration.GetDatabaseConnection()));
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
-    app.UseDeveloperExceptionPage();
-    using var scope = app.Services.CreateScope();
-    var context = scope.ServiceProvider.GetRequiredService<AuthorContext>();
-    var retries = 10;
-    while (retries > 0)
-    {
-        try
-        {
-            context.Database.EnsureCreated();
-            break;
-        }
-        catch
-        {
-            retries--;
-            Thread.Sleep(3000);
-        }
-    }
+    await app.MigrateDatabaseAsync<AuthorContext>();
 }
 
-app.UseAuthorization();
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();

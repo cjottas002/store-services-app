@@ -1,28 +1,84 @@
 {
   "Routes": [
     {
+      "UpstreamPathTemplate": "/Author",
+      "UpstreamHttpMethod": [
+        "GET",
+        "POST"
+      ],
+      "DownstreamPathTemplate": "/api/Author",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "Authors"
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/Author/{id}",
+      "UpstreamHttpMethod": [
+        "GET"
+      ],
+      "DownstreamPathTemplate": "/api/Author/{id}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "Authors"
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/Book",
+      "UpstreamHttpMethod": [
+        "GET",
+        "POST"
+      ],
       "DownstreamPathTemplate": "/api/BookMaterial",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "storeservices.api.book",
-          "Port": "8080"
+          "Host": "Books"
         }
-      ],
-      "UpstreamPathTemplate": "/Book",
-      "UpstreamHttpMethod": [ "GET", "POST", "PUT" ]
+      ]
     },
     {
+      "UpstreamPathTemplate": "/Book/{id}",
+      "UpstreamHttpMethod": [
+        "GET"
+      ],
       "DownstreamPathTemplate": "/api/BookMaterial/{id}",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "storeservices.api.book",
-          "Port": "8080"
+          "Host": "Books"
         }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/ShoppingCart",
+      "UpstreamHttpMethod": [
+        "POST"
       ],
-      "UpstreamPathTemplate": "/Book/{id}",
-      "UpstreamHttpMethod": [ "GET", "DELETE" ]
+      "DownstreamPathTemplate": "/api/ShoppingCart",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "ShoppingCarts"
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/ShoppingCart/{id}",
+      "UpstreamHttpMethod": [
+        "GET"
+      ],
+      "DownstreamPathTemplate": "/api/ShoppingCart/{id}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "ShoppingCarts"
+        }
+      ]
     }
   ]
 }

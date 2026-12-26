@@ -1,6 +1,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using StoreServices.Api.Book.Application;
+using StoreServices.Api.Book.Application.Features.Books.Commands.CreateBook;
+using StoreServices.Api.Book.Application.Features.Books.Dtos;
+using StoreServices.Api.Book.Application.Features.Books.Queries.GetBook;
+using StoreServices.Api.Book.Application.Features.Books.Queries.GetBooks;
+using StoreServices.Shared.Dtos;
 
 namespace StoreServices.Api.Book.Controllers;
 
@@ -9,21 +13,27 @@ namespace StoreServices.Api.Book.Controllers;
 public class BookMaterialController(IMediator mediator) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> Create(Create.Execute data)
+    public async Task<ActionResult<CreatedDto<Guid>>> Create(
+        CreateBookCommand command, CancellationToken cancellationToken)
     {
-        await mediator.Send(data);
-        return Ok();
+        var bookId = await mediator.Send(command, cancellationToken);
+
+        // Sin cabecera Location: apuntaría a la dirección interna al llegar a través del gateway.
+        return Created((string?)null, new CreatedDto<Guid>(bookId));
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<BookMaterialDto>>> GetBooks()
+    public async Task<ActionResult<List<BookMaterialDto>>> GetBooks(CancellationToken cancellationToken)
     {
-        return await mediator.Send(new Query.Execute());
+        return await mediator.Send(new GetBooksQuery(), cancellationToken);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<BookMaterialDto>> GetSingleBook(Guid id)
+    public async Task<ActionResult<BookMaterialDto>> GetBook(Guid id, CancellationToken cancellationToken)
     {
-        return await mediator.Send(new FilterQuery.SingleBook { BookId = id });
+        var book = await mediator.Send(new GetBookQuery(id), cancellationToken);
+        if (book is null) return NotFound();
+
+        return book;
     }
 }

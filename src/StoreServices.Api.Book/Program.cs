@@ -1,46 +1,24 @@
-using FluentValidation;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
-using StoreServices.Api.Book.Application;
 using StoreServices.Api.Book.Persistence;
+using StoreServices.Shared.DependencyInjection;
+using StoreServices.Shared.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
-builder.Services.AddValidatorsFromAssemblyContaining<Create>();
-
-builder.Services.AddDbContext<LibraryContext>(opt =>
-{
-    opt.UseSqlServer(builder.Configuration.GetConnectionString("DatabaseConnection"));
-});
-
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Create.Handler).Assembly));
-builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Query.Execute).Assembly));
+builder.Services.AddApplication(typeof(Program).Assembly);
+builder.Services.AddDbContext<LibraryContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetDatabaseConnection()));
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
-    app.UseDeveloperExceptionPage();
-    using var scope = app.Services.CreateScope();
-    var context = scope.ServiceProvider.GetRequiredService<LibraryContext>();
-    var retries = 10;
-    while (retries > 0)
-    {
-        try
-        {
-            context.Database.EnsureCreated();
-            break;
-        }
-        catch
-        {
-            retries--;
-            Thread.Sleep(3000);
-        }
-    }
+    await app.MigrateDatabaseAsync<LibraryContext>();
 }
 
-app.UseAuthorization();
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();

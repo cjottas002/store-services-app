@@ -1,42 +1,52 @@
 services:
   storeservices.api.author:
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DatabaseConnection=Host=postgres-store-services-app;Database=storeauthorbooks;Port=5432;Username=postgres;Password=DevPass123!;
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DatabaseConnection: Host=postgres-store-services-app;Database=storeauthorbooks;Port=5432;Username=postgres;Password=${DB_PASSWORD:?Copia .env.example como .env y define DB_PASSWORD};
     ports:
       - "6104:8080"
     depends_on:
-      - postgres-store-services-app
+      postgres-store-services-app:
+        condition: service_healthy
 
   storeservices.api.book:
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DatabaseConnection=Server=sqlserver-store-services-app,1433;Initial Catalog=storebooks;User Id=sa;Password=DevPass123!;TrustServerCertificate=true;
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DatabaseConnection: Server=sqlserver-store-services-app,1433;Initial Catalog=storebooks;User Id=sa;Password=${DB_PASSWORD:?Copia .env.example como .env y define DB_PASSWORD};TrustServerCertificate=true;
     ports:
       - "6105:8080"
     depends_on:
-      - sqlserver-store-services-app
+      sqlserver-store-services-app:
+        condition: service_healthy
 
   storeservices.api.shoppingcart:
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DatabaseConnection=Server=mariadb-store-services-app;Port=3306;Database=shoppingcart;User=root;Password=DevPass123!;
-      - Services__Books=http://storeservices.api.book:8080
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DatabaseConnection: Server=mariadb-store-services-app;Port=3306;Database=shoppingcart;User=root;Password=${DB_PASSWORD:?Copia .env.example como .env y define DB_PASSWORD};
+      Services__Books: http://storeservices.api.book:8080
     ports:
       - "6106:8080"
     depends_on:
-      - mariadb-store-services-app
-      - storeservices.api.book
+      mariadb-store-services-app:
+        condition: service_healthy
+      storeservices.api.book:
+        condition: service_started
 
   storeservices.api.gateway:
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
+      ASPNETCORE_ENVIRONMENT: Development
+      Services__Authors: http://storeservices.api.author:8080
+      Services__Books: http://storeservices.api.book:8080
+      Services__ShoppingCarts: http://storeservices.api.shoppingcart:8080
     ports:
       - "6107:8080"
     depends_on:
-      - storeservices.api.author
-      - storeservices.api.book
-      - storeservices.api.shoppingcart
+      storeservices.api.author:
+        condition: service_started
+      storeservices.api.book:
+        condition: service_started
+      storeservices.api.shoppingcart:
+        condition: service_started
 
   postgres-store-services-app:
     container_name: postgres-store-services-app
@@ -44,33 +54,53 @@ services:
     environment:
       POSTGRES_DB: storeauthorbooks
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: DevPass123!
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copia .env.example como .env y define DB_PASSWORD}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d storeauthorbooks"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
 
   sqlserver-store-services-app:
     container_name: sqlserver-store-services-app
-    image: mcr.microsoft.com/azure-sql-edge:latest
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    # Solo existe para amd64. En Mac con Apple Silicon, Docker Desktop lo emula.
+    platform: linux/amd64
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: DevPass123!
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?Copia .env.example como .env y define DB_PASSWORD}
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     volumes:
       - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
 
   mariadb-store-services-app:
     container_name: mariadb-store-services-app
     image: mariadb:11
     environment:
-      MARIADB_ROOT_PASSWORD: DevPass123!
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?Copia .env.example como .env y define DB_PASSWORD}
       MARIADB_DATABASE: shoppingcart
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
     volumes:
       - mariadata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
 
 volumes:
   pgdata:

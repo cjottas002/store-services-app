@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using StoreServices.Api.ShoppingCart.Model;
+using StoreServices.Api.ShoppingCart.Models;
 
 namespace StoreServices.Api.ShoppingCart.Persistence;
 

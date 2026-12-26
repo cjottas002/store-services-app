@@ -1,136 +1,98 @@
-using MediatR;
+using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
-using Moq;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
-using StoreServices.Api.Book.Application;
-using StoreServices.Api.Book.Controllers;
-using Xunit;
+using StoreServices.Api.Book.Application.Features.Books.Dtos;
+using StoreServices.Api.Book.Tests._Shared;
+using StoreServices.Shared.Dtos;
 
 namespace StoreServices.Api.Book.Tests.Controllers;
 
-public class BookMaterialControllerTests
+public sealed class BookMaterialControllerTests : IDisposable
 {
-    private readonly Mock<IMediator> _mediatorMock;
-    private readonly BookMaterialController _controller;
+    private const string Url = "/api/BookMaterial";
+    private static readonly DateTime PublicationDate = new(2020, 1, 1);
+    private static readonly Guid AuthorId = Guid.NewGuid();
+
+    private readonly BookApiFactory _factory = new();
+    private readonly HttpClient _client;
 
     public BookMaterialControllerTests()
     {
-        _mediatorMock = new Mock<IMediator>();
-        _controller = new BookMaterialController(_mediatorMock.Object);
+        _client = _factory.CreateClient();
+    }
+
+    public static TheoryData<object, string> InvalidBooks => new()
+    {
+        { new { Title = "", PublicationDate, AuthorBook = AuthorId }, "Title" },
+        { new { Title = "Dune", AuthorBook = AuthorId }, "PublicationDate" },
+        { new { Title = "Dune", PublicationDate }, "AuthorBook" },
+        { new { Title = "Dune", PublicationDate, AuthorBook = Guid.Empty }, "AuthorBook" }
+    };
+
+    public void Dispose()
+    {
+        _factory.Dispose();
     }
 
     [Fact]
-    public async Task Create_ReturnsOkResult()
+    public async Task Create_ValidBook_CanBeRetrievedWithReturnedId()
     {
-        // Arrange
-        var request = new Create.Execute
+        // Arrange: Se preparan los datos completos de un libro.
+        var request = new { Title = "Dune", PublicationDate, AuthorBook = AuthorId };
+
+        // Act: Se crea y se consulta con el id devuelto.
+        var response = await _client.PostAsJsonAsync(Url, request, TestContext.Current.CancellationToken);
+        var created = await response.Content.ReadFromJsonAsync<CreatedDto<Guid>>(TestContext.Current.CancellationToken);
+        var book = await _client.GetFromJsonAsync<BookMaterialDto>($"{Url}/{created!.Id}", TestContext.Current.CancellationToken);
+
+        // Assert: Se confirma la creación y se conservan los datos.
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(new BookMaterialDto(created.Id, "Dune", PublicationDate, AuthorId), book);
+    }
+
+    [Theory(DisableDiscoveryEnumeration = true)]
+    [MemberData(nameof(InvalidBooks))]
+    public async Task Create_MissingData_ReturnsBadRequestAndSavesNothing(object request, string invalidField)
+    {
+        // Arrange: El caso omite uno de los datos obligatorios.
+
+        // Act: Se intenta crear el libro.
+        var response = await _client.PostAsJsonAsync(Url, request, TestContext.Current.CancellationToken);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        var books = await _client.GetFromJsonAsync<List<BookMaterialDto>>(Url, TestContext.Current.CancellationToken);
+
+        // Assert: La respuesta señala el campo y no se guarda ningún libro.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal([invalidField], problem!.Errors.Keys);
+        Assert.Empty(books!);
+    }
+
+    [Fact]
+    public async Task GetBooks_ReturnsAllBooks()
+    {
+        // Arrange: Se crean dos libros.
+        foreach (var title in new[] { "Dune", "Emma" })
         {
-            Title = "Test Book",
-            AuthorBook = Guid.NewGuid(),
-            PublicationDate = DateTime.Now
-        };
-        _mediatorMock
-            .Setup(m => m.Send(request, It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            await _client.PostAsJsonAsync(Url, new { Title = title, PublicationDate, AuthorBook = AuthorId },
+                TestContext.Current.CancellationToken);
+        }
 
-        // Act
-        var result = await _controller.Create(request);
+        // Act: Se pide la lista.
+        var books = await _client.GetFromJsonAsync<List<BookMaterialDto>>(Url, TestContext.Current.CancellationToken);
 
-        // Assert
-        Assert.IsType<OkResult>(result);
+        // Assert: Aparecen ambos.
+        Assert.Equal(["Dune", "Emma"], books!.Select(book => book.Title).Order());
     }
 
     [Fact]
-    public async Task Create_SendsCommandToMediator()
+    public async Task GetBook_Unknown_ReturnsNotFound()
     {
-        // Arrange
-        var request = new Create.Execute
-        {
-            Title = "Test Book",
-            AuthorBook = Guid.NewGuid(),
-            PublicationDate = DateTime.Now
-        };
-        _mediatorMock
-            .Setup(m => m.Send(request, It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+        // Arrange: No hay ningún libro.
 
-        // Act
-        await _controller.Create(request);
+        // Act: Se pide uno por un id cualquiera.
+        var response = await _client.GetAsync($"{Url}/{Guid.NewGuid()}", TestContext.Current.CancellationToken);
 
-        // Assert
-        _mediatorMock.Verify(m => m.Send(request, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task GetBooks_ReturnsListFromMediator()
-    {
-        // Arrange
-        var expected = new List<BookMaterialDto>
-        {
-            new() { LibraryMaterialId = Guid.NewGuid(), Title = "Book 1" },
-            new() { LibraryMaterialId = Guid.NewGuid(), Title = "Book 2" }
-        };
-        _mediatorMock
-            .Setup(m => m.Send(It.IsAny<Query.Execute>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(expected);
-
-        // Act
-        var result = await _controller.GetBooks();
-
-        // Assert
-        Assert.Equal(2, result.Value!.Count);
-        Assert.Equal("Book 1", result.Value[0].Title);
-    }
-
-    [Fact]
-    public async Task GetBooks_EmptyList_ReturnsEmpty()
-    {
-        // Arrange
-        _mediatorMock
-            .Setup(m => m.Send(It.IsAny<Query.Execute>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<BookMaterialDto>());
-
-        // Act
-        var result = await _controller.GetBooks();
-
-        // Assert
-        Assert.Empty(result.Value!);
-    }
-
-    [Fact]
-    public async Task GetSingleBook_ReturnsBookFromMediator()
-    {
-        // Arrange
-        var bookId = Guid.NewGuid();
-        var expected = new BookMaterialDto
-        {
-            LibraryMaterialId = bookId,
-            Title = "Single Book"
-        };
-        _mediatorMock
-            .Setup(m => m.Send(It.IsAny<FilterQuery.SingleBook>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(expected);
-
-        // Act
-        var result = await _controller.GetSingleBook(bookId);
-
-        // Assert
-        Assert.Equal(bookId, result.Value!.LibraryMaterialId);
-        Assert.Equal("Single Book", result.Value.Title);
-    }
-
-    [Fact]
-    public async Task GetSingleBook_MediatorThrows_PropagatesException()
-    {
-        // Arrange
-        _mediatorMock
-            .Setup(m => m.Send(It.IsAny<FilterQuery.SingleBook>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new Exception("Book not found"));
-
-        // Act & Assert
-        await Assert.ThrowsAsync<Exception>(() => _controller.GetSingleBook(Guid.NewGuid()));
+        // Assert: No existe, pero no es un error del servidor.
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
